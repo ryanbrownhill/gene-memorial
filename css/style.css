@@ -12,7 +12,7 @@
   --card: rgba(20, 18, 15, 0.62);
   --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-  --fade: 1400ms;
+  --fade: 1000ms;
   --corner-pad: clamp(20px, 3vmin, 48px);
 }
 

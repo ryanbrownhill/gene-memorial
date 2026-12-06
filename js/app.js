@@ -346,7 +346,7 @@
 
   function renderGroup(slide, item) {
     var all = [item.media].concat(item.companions);
-    var duration = CFG.slideshow.photoSeconds + 2 * (all.length - 1);
+    var duration = CFG.slideshow.photoSeconds + 1.5 * (all.length - 1);
     slide.style.setProperty("--photo-duration", (duration + 2) + "s");
     if (CFG.slideshow.kenBurns) slide.classList.add("ken-burns");
 

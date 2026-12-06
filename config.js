@@ -51,8 +51,8 @@ window.MEMORIAL_CONFIG = {
     // Safety net: anything longer than this is trimmed on screen.
     // Set the same limit in the Form's response validation.
     maxChars: 500,
-    // Show a story after this many photos
-    photosPerStory: 3,
+    // Show a story after this many photo slides
+    photosPerStory: 7,
     // If your sheet has a column whose header contains "approve",
     // only rows marked yes / TRUE / x are shown. Auto-detected.
     // Set to false to ignore that column.
@@ -79,8 +79,8 @@ window.MEMORIAL_CONFIG = {
 
   // --- Slideshow timing and framing --------------------------
   slideshow: {
-    photoSeconds: 8,       // How long each photo stays up
-    storySeconds: 14,      // Minimum time for a story (longer ones get more)
+    photoSeconds: 6,       // How long each photo stays up (groups get a little longer)
+    storySeconds: 12,      // Minimum time for a story (longer ones get more)
     shuffle: true,         // Random order each pass (new photos still jump the queue)
     kenBurns: true,        // Gentle slow zoom on photos, centred on faces when found
     showNewBadge: true,    // "Just added" tag on photos that arrive during the event
