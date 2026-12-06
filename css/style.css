@@ -71,6 +71,28 @@ body.hide-overlays .corner { opacity: 0; pointer-events: none; }
   transform-origin: center center;
 }
 
+/* Face-centred fill: sized to the viewport, positioned by app.js */
+.photo.is-cover {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  box-shadow: none;
+}
+
+/* Video */
+.video {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  background: transparent;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+}
+
 .slide.ken-burns.is-visible .photo {
   animation: kenburns var(--photo-duration, 8s) ease-in-out forwards;
 }
@@ -265,14 +287,99 @@ body.share-page {
   text-decoration: none;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
 }
-.share-button + .share-button { background: #f4efe6; }
+.share-button.is-secondary { background: #f4efe6; }
+button.share-button { width: 100%; border: 0; text-align: left; font: inherit; cursor: pointer; }
 .share-button-title { display: block; font: 600 1.35rem/1.2 var(--sans); }
 .share-button-sub { display: block; margin-top: 4px; font-size: 0.95rem; opacity: 0.75; }
 .share-note { color: var(--ink-faint); font-size: 0.9rem; line-height: 1.5; }
+
+/* Uploader */
+.share-field { display: block; margin: 8px 0 18px; }
+.share-field span { display: block; margin-bottom: 6px; font-size: 0.95rem; color: var(--ink-soft); }
+.share-field em { font-style: normal; color: var(--ink-faint); }
+.share-field input {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 239, 230, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+.share-file {
+  display: block;
+  position: relative;
+  padding: 26px 22px;
+  border-radius: 18px;
+  border: 2px dashed rgba(217, 180, 138, 0.6);
+  background: rgba(217, 180, 138, 0.12);
+  text-align: center;
+  cursor: pointer;
+}
+.share-file.is-busy { opacity: 0.6; pointer-events: none; }
+.share-file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.share-file-title { display: block; font: 600 1.25rem/1.2 var(--sans); color: var(--accent); }
+.share-file-sub { display: block; margin-top: 6px; font-size: 0.95rem; color: var(--ink-soft); }
+.upload-list { list-style: none; margin: 16px 0 0; padding: 0; }
+.upload-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(244, 239, 230, 0.1);
+  font-size: 0.95rem;
+}
+.upload-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
+.upload-status { flex-shrink: 0; max-width: 60%; text-align: right; color: var(--ink-faint); }
+.upload-list li.is-done .upload-status { color: #9fd3a8; }
+.upload-list li.is-error .upload-status { color: #e8a0a0; }
+.share-link {
+  margin-top: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+  font: inherit;
+  font-size: 0.95rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.share-note a { color: var(--accent); }
+
+/* ?debug=1 readout */
+.debug {
+  position: fixed; z-index: 25; left: var(--corner-pad); bottom: var(--corner-pad);
+  max-width: 50vw; margin: 0; padding: 8px 10px; border-radius: 8px;
+  background: rgba(0,0,0,0.7); color: #9fd3a8; font: 12px/1.4 ui-monospace, Menlo, monospace;
+  white-space: pre-wrap; word-break: break-all;
+}
 
 /* ---------- Motion preferences ---------- */
 
 @media (prefers-reduced-motion: reduce) {
   .slide { transition-duration: 600ms; }
-  .slide.ken-burns.is-visible .photo { animation: none; }
+  /* Face-centred fill: sized to the viewport, positioned by app.js */
+.photo.is-cover {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  box-shadow: none;
+}
+
+/* Video */
+.video {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  background: transparent;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+}
+
+.slide.ken-burns.is-visible .photo { animation: none; }
 }

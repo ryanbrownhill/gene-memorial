@@ -13,16 +13,31 @@
   ];
   var sizes = [[1600, 1067], [1067, 1600], [1600, 1200], [1200, 1600], [1600, 900], [1400, 1400]];
 
+  // A simple drawn face, off-centre, so face framing has something to find.
+  function face(cx, cy, r) {
+    return '<g>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#f1c9a5"/>' +
+      '<ellipse cx="' + (cx - r * 0.35) + '" cy="' + (cy - r * 0.15) + '" rx="' + (r * 0.12) + '" ry="' + (r * 0.16) + '" fill="#2b1d14"/>' +
+      '<ellipse cx="' + (cx + r * 0.35) + '" cy="' + (cy - r * 0.15) + '" rx="' + (r * 0.12) + '" ry="' + (r * 0.16) + '" fill="#2b1d14"/>' +
+      '<path d="M ' + (cx - r * 0.4) + ' ' + (cy + r * 0.35) + ' Q ' + cx + ' ' + (cy + r * 0.7) + ' ' + (cx + r * 0.4) + ' ' + (cy + r * 0.35) + '" stroke="#8a4b3a" stroke-width="' + (r * 0.08) + '" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="' + cx + '" cy="' + (cy + r * 0.12) + '" rx="' + (r * 0.08) + '" ry="' + (r * 0.14) + '" fill="#d9a685"/>' +
+      '<path d="M ' + (cx - r) + ' ' + (cy - r * 0.2) + ' Q ' + cx + ' ' + (cy - r * 1.45) + ' ' + (cx + r) + ' ' + (cy - r * 0.2) + '" fill="#3a2418"/>' +
+      '</g>';
+  }
+
   function svgPhoto(i) {
     var p = palettes[i % palettes.length];
     var s = sizes[i % sizes.length];
+    var withFace = i % 3 === 1;
     var svg =
       '<svg xmlns="http://www.w3.org/2000/svg" width="' + s[0] + '" height="' + s[1] + '" viewBox="0 0 ' + s[0] + ' ' + s[1] + '">' +
       '<defs><radialGradient id="g" cx="' + (30 + (i * 17) % 40) + '%" cy="' + (30 + (i * 23) % 40) + '%" r="80%">' +
       '<stop offset="0" stop-color="' + p[1] + '"/><stop offset="1" stop-color="' + p[0] + '"/></radialGradient></defs>' +
       '<rect width="100%" height="100%" fill="url(#g)"/>' +
-      '<circle cx="' + (s[0] * 0.7) + '" cy="' + (s[1] * 0.3) + '" r="' + (Math.min(s[0], s[1]) * 0.18) + '" fill="rgba(255,255,255,0.12)"/>' +
-      '<text x="50%" y="52%" text-anchor="middle" font-family="Georgia, serif" font-size="' + (Math.min(s[0], s[1]) * 0.07) + '" fill="rgba(255,255,255,0.55)">Sample photo ' + (i + 1) + '</text>' +
+      (withFace
+        ? face(s[0] * 0.74, s[1] * 0.3, Math.min(s[0], s[1]) * 0.11)
+        : '<circle cx="' + (s[0] * 0.7) + '" cy="' + (s[1] * 0.3) + '" r="' + (Math.min(s[0], s[1]) * 0.18) + '" fill="rgba(255,255,255,0.12)"/>') +
+      '<text x="50%" y="80%" text-anchor="middle" font-family="Georgia, serif" font-size="' + (Math.min(s[0], s[1]) * 0.07) + '" fill="rgba(255,255,255,0.55)">Sample photo ' + (i + 1) + '</text>' +
       '</svg>';
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   }
@@ -32,6 +47,7 @@
     for (var i = 0; i < n; i++) {
       var s = sizes[i % sizes.length];
       out.push({
+        kind: "photo",
         id: "demo-" + i,
         name: "Sample photo " + (i + 1),
         createdTime: new Date(Date.now() - (n - i) * 60000).toISOString(),

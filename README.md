@@ -2,18 +2,22 @@
 
 A single web page you put on a projector or TV during a memorial. It:
 
-- shows every photo in a shared **Google Drive folder**, and picks up new ones
-  as guests add them during the event (with a small "Just added" tag),
-- shows a **QR code in the corner** that opens that folder, so people can add
-  their own photos or download everyone else's,
-- optionally mixes in **written memories** that guests submit through a short
-  Google Form (with a character limit), shown as full-screen quote cards.
+- shows every photo and video in a shared **Google Drive folder**, and picks up
+  new ones as guests add them during the event (with a small "Just added" tag),
+- keeps **faces centred and in frame**: photos are scanned for faces in the
+  browser, the slow zoom drifts toward them, and when a photo fills the screen
+  the crop is placed around them,
+- shows **one QR code** in the corner that opens a phone-friendly page with two
+  choices: *Add photos or a video* and *Share a memory*,
+- lets guests upload photos **without a Google account**, through a tiny relay
+  script that runs under your account (optional, see "Uploads"),
+- mixes in **written memories** that guests submit through a short Google Form
+  (with a character limit), shown as full-screen quote cards.
 
 No server, no build step, no accounts for guests to make on your site.
 It is plain HTML/CSS/JS and runs for free on GitHub Pages.
 
-Open `index.html?demo=1` (or just open it before you configure anything) to see
-the layout with sample photos and stories.
+Open `index.html?demo=1` to see the layout with sample photos and stories.
 
 ---
 
@@ -22,15 +26,16 @@ the layout with sample photos and stories.
 1. In Google Drive, create a folder, e.g. **Photos of Gene**.
 2. Right-click → **Share** → under *General access* choose
    **Anyone with the link**, and set the role:
-   - **Editor** if you want guests to be able to add photos,
+   - **Editor** if you want guests with Google accounts to add photos directly,
    - **Viewer** if you only want them to be able to look and download.
 3. Copy the folder link. It looks like
    `https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz`.
    The long part at the end is your **folder ID**.
 
-> Guests need to be signed in to a Google account to *upload* to the folder.
-> Viewing and downloading works without one. The `share.html` page on this
-> site mentions this so nobody is confused on the day.
+> Google requires a signed-in Google account to upload *directly* into a Drive
+> folder, even one shared as "anyone can edit". Viewing and downloading works
+> without one. To let anyone upload from the share page, set up the relay in
+> section 4.
 
 ## 2. An API key (lets the page read the folder)
 
@@ -72,19 +77,42 @@ checkbox) appear on screen. Have a friend keep the sheet open on their phone
 during the event. If there's no such column, every response shows as it
 arrives.
 
-## 4. Fill in `config.js`
+## 4. Uploads without a Google account (optional)
+
+A small Google Apps Script, running as you, accepts files from the share page
+and drops them into the folder. Guests just tap "Choose photos".
+
+1. Go to <https://script.google.com/> → **New project**.
+2. Replace the contents of `Code.gs` with `apps-script/Code.gs` from this repo,
+   and put your folder ID in `FOLDER_ID`.
+3. **Project settings** (gear) → tick *Show "appsscript.json"* → replace that
+   file's contents with `apps-script/appsscript.json`.
+4. In the editor, pick the `authorize` function and press **Run** once.
+   Approve the permission prompt (it asks for Drive access, which is what lets
+   the script save into your folder).
+5. **Deploy → New deployment → Web app**: *Execute as* **Me**,
+   *Who has access* **Anyone**. Deploy and copy the **Web app URL**.
+6. Put that URL in `config.js` under `upload.scriptUrl`.
+
+Files up to `upload.maxMB` (default 30 MB) go through the relay; larger ones get
+a message pointing to the Drive folder link. Uploads are tagged with the
+guest's name (if given) in the file's description in Drive.
+
+## 5. Fill in `config.js`
 
 ```js
 name: "Gene",
 heading: "Remembering Gene",
 subtitle: "1961 – 2026",
-drive: { folderId: "1AbC…", apiKey: "AIza…", … },
+drive:   { folderId: "1AbC…", apiKey: "AIza…", … },
+upload:  { scriptUrl: "https://script.google.com/macros/s/…/exec" },
 stories: { sheetId: "1XyZ…", formUrl: "https://forms.gle/…", maxChars: 500, … },
 ```
 
-Everything else has sensible defaults and is commented in the file.
+Everything else has sensible defaults and is commented in the file, including
+video playback (`videos`) and how photos are framed (`slideshow.framing`).
 
-## 5. Put it online (GitHub Pages)
+## 6. Put it online (GitHub Pages)
 
 1. Push this repo to GitHub. The repo must be **public** for Pages on a free
    account (Settings → General → Danger zone → Change visibility).
@@ -103,11 +131,13 @@ python3 -m http.server 8000
 ## On the day
 
 - Open the page in Chrome on the laptop that feeds the projector.
-- Press **F** for fullscreen. Keep the laptop from sleeping.
+- Click once anywhere on the page, then press **F** for fullscreen. The click
+  is what lets the browser play video sound without asking.
+- Keep the laptop from sleeping.
 - Keys: **Space** pause · **→ / ←** next / previous · **S** jump to a story ·
-  **H** hide the title and QR codes · **R** refresh now · **?** help.
-- New photos are checked for every 60 seconds and jump the queue.
-  New stories do the same.
+  **M** mute / unmute videos · **H** hide the title and QR code ·
+  **R** refresh now · **?** help.
+- New photos, videos and stories are checked for every 60 seconds and jump the queue.
 - A stable internet connection is required (phone hotspot works fine).
   If Google can't be reached, a red message appears at the bottom with the reason.
 
@@ -115,18 +145,32 @@ python3 -m http.server 8000
 
 - Any image file in the folder (JPEG, PNG, HEIC, GIF, WebP…), including inside
   sub-folders. Google makes the on-screen version, so phone photos in HEIC work.
-- Videos are skipped.
-- Photos removed from the folder disappear from the show at the next refresh.
+- Videos play with sound (press **M** to mute) and are cut off after
+  `videos.maxSeconds` (default 90). The browser must be able to play the file:
+  Chrome on a Mac plays iPhone videos; on other machines a video it can't decode
+  is skipped.
+- Photos or videos removed from the folder disappear from the show at the next refresh.
 - Stories longer than `maxChars` are trimmed on screen with an ellipsis.
+
+### Framing
+
+Face detection runs in the browser (MediaPipe, bundled in `vendor/mediapipe`,
+nothing is sent anywhere). With `slideshow.framing: "smart"` (default), a photo
+fills the screen centred on the faces when that keeps at least 60% of the photo
+visible; otherwise the whole photo is shown on a blurred backdrop, with the
+slow zoom centred on the faces. No faces found → the whole photo is shown.
 
 ## Files
 
 | File | What it is |
 |------|-----------|
 | `index.html` | The slideshow page |
-| `share.html` | Phone-friendly page with "Add photos" / "Share a memory" buttons. Point the QR at it with `qr.url` if you'd rather have one code than two. |
+| `share.html` | Phone page the QR code opens: upload photos, or go to the memory form |
 | `config.js` | All settings |
-| `js/app.js` | Slideshow logic |
+| `js/app.js` | Slideshow logic, framing, video playback |
 | `js/google.js` | Reading Drive and Sheets |
+| `js/faces.js` | Face detection (loads MediaPipe from `vendor/mediapipe`) |
 | `js/demo.js` | Sample data for demo mode |
+| `apps-script/` | The upload relay script to paste into Google Apps Script |
 | `vendor/qrcode.js` | QR code generator (MIT, Kazuhiko Arase) |
+| `vendor/mediapipe/` | MediaPipe Tasks Vision runtime + BlazeFace model (Apache 2.0) |

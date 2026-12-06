@@ -1,8 +1,8 @@
 /* ------------------------------------------------------------
    Memorial slideshow — main app
-   Photos come from a shared Google Drive folder, stories from a
-   Google Sheet (filled by a Google Form). Both are polled so new
-   contributions appear on screen during the event.
+   Photos and videos come from a shared Google Drive folder, stories
+   from a Google Sheet (filled by a Google Form). Both are polled so
+   new contributions appear on screen during the event.
    ------------------------------------------------------------ */
 (function () {
   "use strict";
@@ -10,6 +10,7 @@
   var RAW = window.MEMORIAL_CONFIG || {};
   var CFG = normalizeConfig(RAW);
   var DEMO = !!CFG.demo || !CFG.drive.folderId || /[?&]demo\b/.test(location.search);
+  var DEBUG = /[?&]debug\b/.test(location.search);
 
   // ---- DOM ----------------------------------------------------
   var layers = [document.getElementById("slide-a"), document.getElementById("slide-b")];
@@ -19,21 +20,23 @@
 
   // ---- State --------------------------------------------------
   var S = {
-    photos: {},          // id -> photo
-    photoOrder: [],      // ids for the current pass
-    photoPos: 0,
+    media: {},           // id -> photo or video item
+    mediaOrder: [],      // ids for the current pass
+    mediaPos: 0,
     stories: [],
     storyPos: 0,
-    newPhotos: [],       // ids that arrived during the event
+    newMedia: [],        // ids that arrived during the event
     newStories: [],
     photosSinceStory: 0,
+    broken: {},          // ids that failed to load this session
     history: [],
     historyPos: -1,
     timer: null,
     paused: false,
     loadedOnce: false,
     lastError: null,
-    cursorTimer: null
+    cursorTimer: null,
+    current: null        // { item, slide, img, bg, video }
   };
   window.__memorial = S; // handy for debugging in the browser console
 
@@ -51,6 +54,7 @@
   renderQrPanel();
   bindKeys();
   bindCursorHiding();
+  window.addEventListener("resize", reframeCurrent);
 
   showMessage("Gathering photos…", DEMO ? "Demo mode — sample photos and stories" : "Connecting to Google Drive");
   refresh().then(function () { advance(); });
@@ -68,7 +72,7 @@
       return;
     }
 
-    var jobs = [window.MemorialGoogle.listPhotos(CFG.drive)];
+    var jobs = [window.MemorialGoogle.listMedia(CFG.drive, CFG.videos.enabled)];
     if (CFG.stories.sheetId) {
       jobs.push(window.MemorialGoogle.fetchStories({
         sheetId: CFG.stories.sheetId,
@@ -82,7 +86,7 @@
 
     var errors = [];
     if (results[0].status === "fulfilled") {
-      mergePhotos(results[0].value);
+      mergeMedia(results[0].value);
     } else {
       errors.push("Couldn't read the Drive folder — " + explain(results[0].reason));
     }
@@ -99,14 +103,11 @@
   }
 
   function loadDemo() {
-    mergePhotos(window.MemorialDemo.photos(9));
+    mergeMedia(window.MemorialDemo.photos(9));
     mergeStories(window.MemorialDemo.stories);
     S.loadedOnce = true;
     // Pretend a guest adds a photo and a story a little later.
-    setTimeout(function () {
-      var extra = window.MemorialDemo.photos(10);
-      mergePhotos(extra);
-    }, 25000);
+    setTimeout(function () { mergeMedia(window.MemorialDemo.photos(10)); }, 25000);
     setTimeout(function () {
       mergeStories(window.MemorialDemo.stories.concat([{
         id: "demo-s-late", name: "Someone in the room", text: "I just scanned the code. Hi Gene. We miss you already."
@@ -115,24 +116,26 @@
     return Promise.resolve();
   }
 
-  function mergePhotos(list) {
+  function mergeMedia(list) {
     var seen = {};
-    list.forEach(function (p) {
-      seen[p.id] = true;
-      if (!S.photos[p.id]) {
-        S.photos[p.id] = p;
-        if (S.loadedOnce) {
-          S.newPhotos.push(p.id);
+    var added = 0;
+    list.forEach(function (m) {
+      seen[m.id] = true;
+      if (!S.media[m.id]) {
+        S.media[m.id] = m;
+        if (S.loadedOnce && !S.broken[m.id]) {
+          S.newMedia.push(m.id);
+          added++;
         }
       }
     });
-    // Drop photos that were removed from the folder.
-    Object.keys(S.photos).forEach(function (id) {
-      if (!seen[id]) delete S.photos[id];
+    // Drop items that were removed from the folder.
+    Object.keys(S.media).forEach(function (id) {
+      if (!seen[id]) delete S.media[id];
     });
-    S.photoOrder = S.photoOrder.filter(function (id) { return S.photos[id]; });
-    if (S.loadedOnce && S.newPhotos.length) {
-      toast(S.newPhotos.length === 1 ? "A new photo was just added" : S.newPhotos.length + " new photos were just added", true);
+    S.mediaOrder = S.mediaOrder.filter(function (id) { return S.media[id]; });
+    if (added) {
+      toast(added === 1 ? "Something new was just added" : added + " new items were just added", true);
     }
   }
 
@@ -150,31 +153,36 @@
   //  Scheduling
   // ============================================================
 
+  function availableIds() {
+    return Object.keys(S.media).filter(function (id) { return !S.broken[id]; });
+  }
+
   function nextItem() {
-    var photoIds = Object.keys(S.photos);
+    var ids = availableIds();
     var haveStories = S.stories.length > 0;
 
-    if (S.newPhotos.length) {
-      var nid = S.newPhotos.shift();
-      if (S.photos[nid]) return { type: "photo", photo: S.photos[nid], isNew: true };
+    while (S.newMedia.length) {
+      var nid = S.newMedia.shift();
+      if (S.media[nid] && !S.broken[nid]) return { type: "media", media: S.media[nid], isNew: true };
     }
     if (S.newStories.length) {
       return { type: "story", story: S.newStories.shift(), isNew: true };
     }
-    if (haveStories && (S.photosSinceStory >= CFG.stories.photosPerStory || !photoIds.length)) {
+    if (haveStories && (S.photosSinceStory >= CFG.stories.photosPerStory || !ids.length)) {
       S.photosSinceStory = 0;
       var story = S.stories[S.storyPos % S.stories.length];
       S.storyPos = (S.storyPos + 1) % S.stories.length;
       return { type: "story", story: story };
     }
-    if (photoIds.length) {
-      if (S.photoPos >= S.photoOrder.length) {
-        S.photoOrder = CFG.slideshow.shuffle ? shuffle(photoIds.slice()) : photoIds.slice();
-        S.photoPos = 0;
+    if (ids.length) {
+      if (S.mediaPos >= S.mediaOrder.length) {
+        S.mediaOrder = CFG.slideshow.shuffle ? shuffle(ids.slice()) : ids.slice();
+        S.mediaPos = 0;
       }
-      var id = S.photoOrder[S.photoPos++];
+      var id = S.mediaOrder[S.mediaPos++];
+      if (!S.media[id] || S.broken[id]) return nextItem();
       S.photosSinceStory++;
-      return { type: "photo", photo: S.photos[id] };
+      return { type: "media", media: S.media[id] };
     }
     return { type: "empty" };
   }
@@ -185,13 +193,13 @@
       S.historyPos++;
       return render(S.history[S.historyPos]);
     }
-    // Find the next item that can actually be shown (skips broken images).
-    var tries = Object.keys(S.photos).length + S.stories.length + 2;
+    // Find the next item that can actually be shown (skips broken files).
+    var tries = Object.keys(S.media).length + S.stories.length + 2;
     while (tries-- > 0) {
       var item = nextItem();
-      if (item.type === "photo") {
-        var ok = await preload(item.photo);
-        if (!ok) { delete S.photos[item.photo.id]; continue; }
+      if (item.type === "media") {
+        var ok = await preload(item.media);
+        if (!ok) { S.broken[item.media.id] = true; continue; }
       }
       S.history.push(item);
       if (S.history.length > 100) S.history.shift();
@@ -224,12 +232,19 @@
 
   function togglePause() {
     S.paused = !S.paused;
+    var v = S.current && S.current.video;
     if (S.paused) {
       clearTimeout(S.timer);
+      if (v) v.pause();
       toast("Paused — press space to continue", true, true);
     } else {
       clearToast();
-      advance();
+      if (v && !v.ended) {
+        v.play().catch(function () {});
+        schedule(remainingVideoSeconds(v));
+      } else {
+        advance();
+      }
     }
   }
 
@@ -240,57 +255,18 @@
   function render(item) {
     var incoming = layers[1 - activeLayer];
     var outgoing = layers[activeLayer];
+    stopVideo(outgoing);
     incoming.className = "slide";
     incoming.innerHTML = "";
+    S.current = null;
     var duration;
 
-    if (item.type === "photo") {
-      duration = CFG.slideshow.photoSeconds;
-      incoming.style.setProperty("--photo-duration", (duration + 2) + "s");
-      if (CFG.slideshow.kenBurns) incoming.classList.add("ken-burns");
-
-      var bg = document.createElement("img");
-      bg.className = "photo-bg";
-      bg.alt = "";
-      bg.src = item.photo.loadedSrc || item.photo.src;
-      incoming.appendChild(bg);
-
-      var img = document.createElement("img");
-      img.className = "photo";
-      img.alt = item.photo.name || "Photo";
-      img.src = item.photo.loadedSrc || item.photo.src;
-      incoming.appendChild(img);
-
-      if (item.isNew && CFG.slideshow.showNewBadge) {
-        var badge = document.createElement("div");
-        badge.className = "badge";
-        badge.textContent = "Just added";
-        incoming.appendChild(badge);
-      }
+    if (item.type === "media" && item.media.kind === "video") {
+      duration = renderVideo(incoming, item);
+    } else if (item.type === "media") {
+      duration = renderPhoto(incoming, item);
     } else if (item.type === "story") {
-      var words = item.story.text.split(/\s+/).filter(Boolean).length;
-      duration = Math.min(45, Math.max(CFG.slideshow.storySeconds, 3 + words / 2.5));
-
-      incoming.classList.add("story-slide");
-      var wrap = document.createElement("figure");
-      wrap.className = "story";
-      var text = document.createElement("blockquote");
-      text.className = "story-text" + (item.story.text.length > 280 ? " is-long" : item.story.text.length < 80 ? " is-short" : "");
-      text.textContent = item.story.text;
-      wrap.appendChild(text);
-      if (item.story.name) {
-        var by = document.createElement("figcaption");
-        by.className = "story-by";
-        by.textContent = item.story.name;
-        wrap.appendChild(by);
-      }
-      incoming.appendChild(wrap);
-      if (item.isNew && CFG.slideshow.showNewBadge) {
-        var sbadge = document.createElement("div");
-        sbadge.className = "badge";
-        sbadge.textContent = "New memory";
-        incoming.appendChild(sbadge);
-      }
+      duration = renderStory(incoming, item);
     } else {
       duration = 10;
       incoming.appendChild(messageNode(
@@ -298,6 +274,8 @@
         "Scan the code to add the first one — it will show up here."
       ));
     }
+
+    if (DEBUG) debugInfo(item);
 
     // Crossfade
     void incoming.offsetWidth; // flush so the transition runs
@@ -308,10 +286,193 @@
     schedule(duration);
   }
 
+  function renderPhoto(slide, item) {
+    var m = item.media;
+    var duration = CFG.slideshow.photoSeconds;
+    slide.style.setProperty("--photo-duration", (duration + 2) + "s");
+    if (CFG.slideshow.kenBurns) slide.classList.add("ken-burns");
+
+    var bg = document.createElement("img");
+    bg.className = "photo-bg";
+    bg.alt = "";
+    bg.src = m.loadedSrc || m.src;
+    slide.appendChild(bg);
+
+    var img = document.createElement("img");
+    img.className = "photo";
+    img.alt = m.name || "Photo";
+    img.src = m.loadedSrc || m.src;
+    slide.appendChild(img);
+
+    S.current = { item: item, slide: slide, img: img, bg: bg };
+    framePhoto(slide, img, bg, m);
+
+    if (item.isNew && CFG.slideshow.showNewBadge) slide.appendChild(badge("Just added"));
+    return duration;
+  }
+
+  function renderVideo(slide, item) {
+    var m = item.media;
+    slide.classList.add("video-slide");
+
+    if (m.poster) {
+      var bg = document.createElement("img");
+      bg.className = "photo-bg";
+      bg.alt = "";
+      bg.src = m.poster;
+      bg.onerror = function () { bg.remove(); };
+      slide.appendChild(bg);
+    }
+
+    var video = m.element || document.createElement("video");
+    m.element = null; // the preloaded element is used once
+    video.className = "video";
+    video.src = m.src;
+    video.playsInline = true;
+    video.setAttribute("playsinline", "");
+    video.muted = CFG.videos.muted;
+    video.controls = false;
+    video.preload = "auto";
+    if (m.poster) video.poster = m.poster;
+    slide.appendChild(video);
+
+    var maxSeconds = CFG.videos.maxSeconds;
+    var known = (m.durationMs ? m.durationMs / 1000 : 0) || video.duration || 0;
+    var duration = known ? Math.min(known, maxSeconds) + 1.5 : maxSeconds;
+
+    video.addEventListener("ended", function () {
+      if (S.current && S.current.video === video && !S.paused) advance();
+    });
+    video.addEventListener("error", function () {
+      S.broken[m.id] = true;
+      if (S.current && S.current.video === video && !S.paused) advance();
+    });
+    var p = video.play();
+    if (p && p.catch) {
+      p.catch(function () {
+        // Autoplay with sound was blocked: fall back to muted playback.
+        video.muted = true;
+        video.play().catch(function () {});
+      });
+    }
+
+    S.current = { item: item, slide: slide, video: video };
+    if (item.isNew && CFG.slideshow.showNewBadge) slide.appendChild(badge("Just added"));
+    return duration;
+  }
+
+  function renderStory(slide, item) {
+    var words = item.story.text.split(/\s+/).filter(Boolean).length;
+    var duration = Math.min(45, Math.max(CFG.slideshow.storySeconds, 3 + words / 2.5));
+
+    slide.classList.add("story-slide");
+    var wrap = document.createElement("figure");
+    wrap.className = "story";
+    var text = document.createElement("blockquote");
+    text.className = "story-text" + (item.story.text.length > 280 ? " is-long" : item.story.text.length < 80 ? " is-short" : "");
+    text.textContent = item.story.text;
+    wrap.appendChild(text);
+    if (item.story.name) {
+      var by = document.createElement("figcaption");
+      by.className = "story-by";
+      by.textContent = item.story.name;
+      wrap.appendChild(by);
+    }
+    slide.appendChild(wrap);
+    if (item.isNew && CFG.slideshow.showNewBadge) slide.appendChild(badge("New memory"));
+    return duration;
+  }
+
+  function badge(text) {
+    var el = document.createElement("div");
+    el.className = "badge";
+    el.textContent = text;
+    return el;
+  }
+
+  function stopVideo(slide) {
+    var v = slide.querySelector("video");
+    if (v) {
+      try { v.pause(); v.removeAttribute("src"); v.load(); } catch (_) { /* ignore */ }
+    }
+  }
+
+  function remainingVideoSeconds(v) {
+    var total = isFinite(v.duration) ? Math.min(v.duration, CFG.videos.maxSeconds) : CFG.videos.maxSeconds;
+    return Math.max(1, total - (v.currentTime || 0)) + 1.5;
+  }
+
+  // ---- Framing: keep faces centred and visible ----------------
+
+  function framePhoto(slide, img, bg, m) {
+    var vw = slide.clientWidth || window.innerWidth;
+    var vh = slide.clientHeight || window.innerHeight;
+    var iw = m.naturalWidth || m.width, ih = m.naturalHeight || m.height;
+    var f = m.faces || null;
+    var mode = CFG.slideshow.framing;
+
+    var useCover = false;
+    if (iw && ih) {
+      if (mode === "cover") useCover = true;
+      else if (mode === "smart" && f) {
+        var imgAr = iw / ih, viewAr = vw / vh;
+        var keep = Math.min(imgAr / viewAr, viewAr / imgAr);
+        useCover = keep >= CFG.slideshow.coverMinKeep;
+      }
+    }
+
+    var cx = f ? f.cx : 0.5, cy = f ? f.cy : 0.5;
+    bg.style.objectPosition = pct(cx) + " " + pct(cy);
+
+    if (useCover) {
+      img.classList.add("is-cover");
+      var scale = Math.max(vw / iw, vh / ih);
+      var dw = iw * scale, dh = ih * scale;
+      var pad = 0.06 * Math.min(vw, vh);
+      var ox = cx * dw - vw / 2, oy = cy * dh - vh / 2;
+      if (f) {
+        // Make sure the whole face box stays inside the visible crop.
+        ox = Math.min(ox, f.x * dw - pad);
+        ox = Math.max(ox, (f.x + f.w) * dw + pad - vw);
+        oy = Math.min(oy, f.y * dh - pad);
+        oy = Math.max(oy, (f.y + f.h) * dh + pad - vh);
+      }
+      ox = clamp(ox, 0, Math.max(0, dw - vw));
+      oy = clamp(oy, 0, Math.max(0, dh - vh));
+      img.style.objectPosition = (-ox) + "px " + (-oy) + "px";
+      img.style.transformOrigin = (cx * dw - ox) + "px " + (cy * dh - oy) + "px";
+    } else {
+      img.classList.remove("is-cover");
+      img.style.objectPosition = "";
+      img.style.transformOrigin = pct(cx) + " " + pct(cy);
+    }
+  }
+
+  // ?debug=1 writes what's on screen (and why) into #debug for checking.
+  function debugInfo(item) {
+    var el = document.getElementById("debug");
+    if (!el) return;
+    var out = { type: item.type, at: new Date().toISOString() };
+    if (item.type === "media") {
+      var m = item.media, c = S.current;
+      out.kind = m.kind; out.name = m.name; out.size = [m.naturalWidth || m.width, m.naturalHeight || m.height];
+      out.faces = m.faces || null;
+      if (c && c.img) { out.cover = c.img.classList.contains("is-cover"); out.objectPosition = c.img.style.objectPosition; out.transformOrigin = c.img.style.transformOrigin; }
+    }
+    el.textContent = JSON.stringify(out);
+    el.hidden = false;
+  }
+
+  function reframeCurrent() {
+    var c = S.current;
+    if (c && c.img) framePhoto(c.slide, c.img, c.bg, c.item.media);
+  }
+
   function showMessage(title, body) {
     clearTimeout(S.timer);
     var incoming = layers[1 - activeLayer];
     var outgoing = layers[activeLayer];
+    stopVideo(outgoing);
     incoming.className = "slide";
     incoming.innerHTML = "";
     incoming.appendChild(messageNode(title, body));
@@ -333,20 +494,76 @@
     return box;
   }
 
-  // Loads the image off-screen first so the crossfade never shows a blank.
-  function preload(photo) {
+  // ---- Preloading ---------------------------------------------
+  // Loads media off-screen first so the crossfade never shows a blank,
+  // and runs face detection on photos while they're off-screen.
+
+  function preload(m) {
+    return m.kind === "video" ? preloadVideo(m) : preloadPhoto(m);
+  }
+
+  function preloadPhoto(m) {
+    var urls = [m.src];
+    if (m.fallbackSrc && m.fallbackSrc !== m.src) urls.push(m.fallbackSrc);
+
     return new Promise(function (resolve) {
-      var tryUrl = function (url, next) {
+      var attempt = 0;
+      var tryNext = function () {
+        if (attempt >= urls.length * 2) return resolve(false);
+        var url = urls[attempt % urls.length];
+        var withCors = attempt < urls.length; // first pass: CORS (needed for face detection)
+        attempt++;
         var img = new Image();
-        img.onload = function () { photo.loadedSrc = url; resolve(true); };
-        img.onerror = function () { next ? next() : resolve(false); };
+        if (withCors) img.crossOrigin = "anonymous";
+        img.onload = async function () {
+          m.loadedSrc = url;
+          m.naturalWidth = img.naturalWidth;
+          m.naturalHeight = img.naturalHeight;
+          if (withCors && m.faces === undefined) m.faces = await detectFaces(img);
+          resolve(true);
+        };
+        img.onerror = tryNext;
         img.src = url;
       };
-      tryUrl(photo.src, function () {
-        if (photo.fallbackSrc && photo.fallbackSrc !== photo.src) tryUrl(photo.fallbackSrc, null);
-        else resolve(false);
-      });
+      tryNext();
     });
+  }
+
+  function preloadVideo(m) {
+    return new Promise(function (resolve) {
+      var v = document.createElement("video");
+      var done = false;
+      var finish = function (ok) {
+        if (done) return;
+        done = true;
+        clearTimeout(t);
+        if (ok) { m.element = v; } else { try { v.removeAttribute("src"); v.load(); } catch (_) { /* ignore */ } }
+        resolve(ok);
+      };
+      var t = setTimeout(function () { finish(false); }, 20000);
+      v.preload = "metadata";
+      v.muted = true;
+      v.playsInline = true;
+      v.addEventListener("loadedmetadata", function () {
+        if (!m.durationMs && isFinite(v.duration)) m.durationMs = v.duration * 1000;
+        finish(true);
+      });
+      v.addEventListener("error", function () { finish(false); });
+      v.src = m.src;
+    });
+  }
+
+  async function detectFaces(img) {
+    var F = window.MemorialFaces;
+    if (!F || !F.ready) return null;
+    try {
+      // Don't hold the show up for a slow first load of the detector.
+      var ok = await Promise.race([F.ready, new Promise(function (r) { setTimeout(function () { r(false); }, 8000); })]);
+      if (!ok) return null;
+      return await F.detect(img);
+    } catch (_) {
+      return null;
+    }
   }
 
   // ---- QR codes -----------------------------------------------
@@ -354,9 +571,7 @@
   function renderQrPanel() {
     var panel = document.getElementById("qr-panel");
     panel.innerHTML = "";
-    var mainUrl = CFG.qr.url ||
-      (CFG.drive.folderId ? "https://drive.google.com/drive/folders/" + CFG.drive.folderId : "") ||
-      new URL("share.html", location.href).href;
+    var mainUrl = CFG.qr.url || new URL("share.html", location.href).href;
     panel.appendChild(qrCard(mainUrl, CFG.qr.label));
     if (CFG.qr.showStoryQr && CFG.stories.formUrl && CFG.stories.formUrl !== mainUrl) {
       panel.appendChild(qrCard(CFG.stories.formUrl, CFG.qr.storyLabel));
@@ -430,11 +645,19 @@
         case "s": case "S": skipToStory(); break;
         case "f": case "F": toggleFullscreen(); break;
         case "h": case "H": document.body.classList.toggle("hide-overlays"); break;
+        case "m": case "M": toggleMute(); break;
         case "r": case "R": toast("Refreshing…", true); refresh(); break;
         case "?": helpEl.hidden = !helpEl.hidden; break;
         case "Escape": helpEl.hidden = true; break;
       }
     });
+  }
+
+  function toggleMute() {
+    CFG.videos.muted = !CFG.videos.muted;
+    var v = S.current && S.current.video;
+    if (v) v.muted = CFG.videos.muted;
+    toast(CFG.videos.muted ? "Videos muted" : "Video sound on", true);
   }
 
   function toggleFullscreen() {
@@ -454,6 +677,9 @@
 
   // ---- Helpers ------------------------------------------------
 
+  function pct(n) { return (n * 100).toFixed(2) + "%"; }
+  function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
+
   function shuffle(a) {
     for (var i = a.length - 1; i > 0; i--) {
       var j = Math.floor(Math.random() * (i + 1));
@@ -463,8 +689,9 @@
   }
 
   function normalizeConfig(c) {
-    var d = c.drive || {}, s = c.stories || {}, q = c.qr || {}, ss = c.slideshow || {};
+    var d = c.drive || {}, s = c.stories || {}, q = c.qr || {}, ss = c.slideshow || {}, v = c.videos || {};
     var name = c.name || "Gene";
+    var framing = ["smart", "contain", "cover"].indexOf(ss.framing) >= 0 ? ss.framing : "smart";
     return {
       name: name,
       heading: c.heading || ("Remembering " + name),
@@ -487,16 +714,23 @@
       },
       qr: {
         url: (q.url || "").trim(),
-        label: q.label || "Scan to add your photos",
-        showStoryQr: q.showStoryQr !== false,
+        label: q.label || "Scan to add photos or share a memory",
+        showStoryQr: q.showStoryQr === true,
         storyLabel: q.storyLabel || "Scan to share a memory"
+      },
+      videos: {
+        enabled: v.enabled !== false,
+        maxSeconds: Math.max(5, Number(v.maxSeconds) || 90),
+        muted: v.muted === true
       },
       slideshow: {
         photoSeconds: Math.max(3, Number(ss.photoSeconds) || 8),
         storySeconds: Math.max(5, Number(ss.storySeconds) || 14),
         shuffle: ss.shuffle !== false,
         kenBurns: ss.kenBurns !== false,
-        showNewBadge: ss.showNewBadge !== false
+        showNewBadge: ss.showNewBadge !== false,
+        framing: framing,
+        coverMinKeep: clamp(Number(ss.coverMinKeep) || 0.6, 0.2, 1)
       }
     };
   }

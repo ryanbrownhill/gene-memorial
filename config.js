@@ -11,7 +11,7 @@ window.MEMORIAL_CONFIG = {
   heading: "Remembering Gene",  // Large title in the corner
   subtitle: "",                 // e.g. "1961 – 2026" (leave "" to hide)
 
-  // --- Photos: the shared Google Drive folder ---------------
+  // --- Photos and videos: the shared Google Drive folder ----
   drive: {
     // The long ID from the folder URL:
     // https://drive.google.com/drive/folders/<THIS PART>
@@ -25,6 +25,17 @@ window.MEMORIAL_CONFIG = {
     includeSubfolders: true,
     // Largest image size to request from Drive (pixels, longest side)
     imageWidth: 1920
+  },
+
+  // --- Uploads without a Google account ----------------------
+  upload: {
+    // URL of the Apps Script relay (see README, "Uploads"). When set,
+    // share.html shows a plain "choose photos" button that works for
+    // anyone. When "", share.html links to the Drive folder instead,
+    // which needs a Google account.
+    scriptUrl: "",
+    // Largest single file guests can send through the relay (MB)
+    maxMB: 30
   },
 
   // --- Stories: Google Form -> Google Sheet ------------------
@@ -48,25 +59,40 @@ window.MEMORIAL_CONFIG = {
     useApprovalColumn: true
   },
 
-  // --- QR codes in the corner -------------------------------
+  // --- QR code in the corner --------------------------------
   qr: {
-    // Where the main QR code points. Leave "" to use the Drive folder.
-    // You could also point it to share.html on this site, which
-    // offers both "add photos" and "share a memory" buttons.
+    // Where the QR code points. Leave "" for this site's share.html,
+    // which offers "Add photos" and "Share a memory" on one page.
     url: "",
-    label: "Scan to add your photos",
-    // Show a second QR code for the story form when formUrl is set
-    showStoryQr: true,
+    label: "Scan to add photos or share a memory",
+    // Also show a second QR code straight to the story form
+    showStoryQr: false,
     storyLabel: "Scan to share a memory"
   },
 
-  // --- Slideshow timing ------------------------------------
+  // --- Videos -----------------------------------------------
+  videos: {
+    enabled: true,      // Play videos from the folder (otherwise they're skipped)
+    maxSeconds: 90,     // Longer videos are cut off after this
+    muted: false        // Browsers may require a click on the page before sound plays
+  },
+
+  // --- Slideshow timing and framing --------------------------
   slideshow: {
     photoSeconds: 8,       // How long each photo stays up
     storySeconds: 14,      // Minimum time for a story (longer ones get more)
     shuffle: true,         // Random order each pass (new photos still jump the queue)
-    kenBurns: true,        // Gentle slow zoom on photos
-    showNewBadge: true     // "Just added" tag on photos that arrive during the event
+    kenBurns: true,        // Gentle slow zoom on photos, centred on faces when found
+    showNewBadge: true,    // "Just added" tag on photos that arrive during the event
+    // How photos fill the screen:
+    //  "smart"   fill the screen, centred on faces, when that keeps most of
+    //            the photo; otherwise show the whole photo (default)
+    //  "contain" always show the whole photo, with a blurred backdrop
+    //  "cover"   always fill the screen, centred on faces when found
+    framing: "smart",
+    // For "smart": only fill the screen if at least this share of the
+    // photo stays visible (0.6 = 60%)
+    coverMinKeep: 0.6
   },
 
   // --- Demo ------------------------------------------------

@@ -10,41 +10,171 @@
 <body class="share-page">
   <main class="share">
     <h1 id="share-heading"></h1>
-    <p class="share-intro">Thank you for being here. Add a photo to the shared album,
+    <p class="share-intro">Thank you for being here. Add photos or a video to the shared album,
       or write down a memory, and it will appear on the screen.</p>
-    <a class="share-button" id="share-photos" href="#" hidden>
-      <span class="share-button-title">Add your photos</span>
-      <span class="share-button-sub">Opens the shared Google Drive folder</span>
-    </a>
-    <a class="share-button" id="share-story" href="#" hidden>
-      <span class="share-button-title">Share a memory</span>
-      <span class="share-button-sub" id="share-story-sub">A few sentences is perfect</span>
-    </a>
-    <p class="share-note" id="share-note" hidden>
-      Adding photos needs a Google account. If you don't have one, hand your
-      phone to a friend who does, or send the photos to the family after.
+
+    <!-- Choice: two big buttons -->
+    <div id="choice">
+      <button class="share-button" id="choose-photos" type="button">
+        <span class="share-button-title">Add photos or a video</span>
+        <span class="share-button-sub" id="photos-sub">Straight from your phone, no account needed</span>
+      </button>
+      <a class="share-button is-secondary" id="share-story" href="#" hidden>
+        <span class="share-button-title">Share a memory</span>
+        <span class="share-button-sub" id="share-story-sub">A few sentences is perfect</span>
+      </a>
+    </div>
+
+    <!-- Uploader (shown after choosing "Add photos") -->
+    <section id="uploader" hidden>
+      <label class="share-field">
+        <span>Your name <em>(optional)</em></span>
+        <input type="text" id="uploader-name" autocomplete="name" maxlength="60" placeholder="So the family knows who shared them">
+      </label>
+      <label class="share-file" id="file-label">
+        <input type="file" id="file-input" accept="image/*,video/*" multiple>
+        <span class="share-file-title">Choose photos or a video</span>
+        <span class="share-file-sub" id="file-sub">You can pick several at once</span>
+      </label>
+      <ul class="upload-list" id="upload-list"></ul>
+      <p class="share-note" id="upload-done" hidden>
+        All done — thank you. Your photos will come up on the screen within a minute or two.
+        You can add more any time.
+      </p>
+      <button class="share-link" id="back-to-choice" type="button">Back</button>
+    </section>
+
+    <p class="share-note" id="drive-note" hidden>
+      Have a Google account? You can also
+      <a id="drive-link" href="#">open the shared folder</a> to add photos there or download everyone's.
     </p>
   </main>
+
   <script src="config.js"></script>
   <script>
     (function () {
       var c = window.MEMORIAL_CONFIG || {};
-      document.title = "Share a memory of " + (c.name || "");
-      document.getElementById("share-heading").textContent = c.heading || ("Remembering " + c.name);
-      if (c.drive && c.drive.folderId) {
-        var p = document.getElementById("share-photos");
-        p.href = "https://drive.google.com/drive/folders/" + c.drive.folderId;
-        p.hidden = false;
-        document.getElementById("share-note").hidden = false;
+      var drive = c.drive || {}, stories = c.stories || {}, upload = c.upload || {};
+      var name = c.name || "";
+      document.title = "Share a memory of " + name;
+      document.getElementById("share-heading").textContent = c.heading || ("Remembering " + name);
+
+      var folderUrl = drive.folderId ? "https://drive.google.com/drive/folders/" + drive.folderId : "";
+      var choose = document.getElementById("choose-photos");
+      var uploader = document.getElementById("uploader");
+      var choice = document.getElementById("choice");
+      var hasRelay = !!(upload.scriptUrl || "").trim();
+
+      // --- Photos button ---
+      if (hasRelay) {
+        choose.addEventListener("click", function () {
+          choice.hidden = true;
+          uploader.hidden = false;
+        });
+      } else if (folderUrl) {
+        document.getElementById("photos-sub").textContent = "Opens the shared Google Drive folder (needs a Google account)";
+        choose.addEventListener("click", function () { location.href = folderUrl; });
+      } else {
+        choose.hidden = true;
       }
-      if (c.stories && c.stories.formUrl) {
+      if (folderUrl) {
+        document.getElementById("drive-link").href = folderUrl;
+        document.getElementById("drive-note").hidden = !hasRelay;
+      }
+
+      // --- Story button ---
+      if (stories.formUrl) {
         var s = document.getElementById("share-story");
-        s.href = c.stories.formUrl;
+        s.href = stories.formUrl;
         s.hidden = false;
-        if (c.stories.maxChars) {
-          document.getElementById("share-story-sub").textContent =
-            "Up to " + c.stories.maxChars + " characters";
+        if (stories.maxChars) {
+          document.getElementById("share-story-sub").textContent = "Up to " + stories.maxChars + " characters";
         }
+      }
+
+      document.getElementById("back-to-choice").addEventListener("click", function () {
+        uploader.hidden = true;
+        choice.hidden = false;
+      });
+
+      // --- Uploader ---
+      var input = document.getElementById("file-input");
+      var list = document.getElementById("upload-list");
+      var done = document.getElementById("upload-done");
+      var maxBytes = (Number(upload.maxMB) || 30) * 1024 * 1024;
+      var busy = false;
+
+      input.addEventListener("change", function () {
+        if (busy || !input.files.length) return;
+        var files = Array.prototype.slice.call(input.files);
+        input.value = "";
+        done.hidden = true;
+        busy = true;
+        document.getElementById("file-label").classList.add("is-busy");
+        var uploaderName = document.getElementById("uploader-name").value.trim();
+        var queue = files.map(function (f) { return { file: f, li: addRow(f) }; });
+        (function next() {
+          var job = queue.shift();
+          if (!job) {
+            busy = false;
+            document.getElementById("file-label").classList.remove("is-busy");
+            done.hidden = false;
+            return;
+          }
+          sendFile(job.file, uploaderName, job.li).then(next, next);
+        })();
+      });
+
+      function addRow(file) {
+        var li = document.createElement("li");
+        var n = document.createElement("span");
+        n.className = "upload-name";
+        n.textContent = file.name;
+        var st = document.createElement("span");
+        st.className = "upload-status";
+        st.textContent = "Waiting…";
+        li.appendChild(n);
+        li.appendChild(st);
+        list.appendChild(li);
+        return li;
+      }
+
+      function setStatus(li, text, cls) {
+        var st = li.querySelector(".upload-status");
+        st.textContent = text;
+        li.className = cls || "";
+      }
+
+      function sendFile(file, uploaderName, li) {
+        if (file.size > maxBytes) {
+          setStatus(li, "Too big (over " + Math.round(maxBytes / 1048576) + " MB) — please use the folder link below", "is-error");
+          return Promise.resolve();
+        }
+        setStatus(li, "Preparing…");
+        return readAsBase64(file).then(function (b64) {
+          setStatus(li, "Sending…");
+          return fetch(upload.scriptUrl, {
+            method: "POST",
+            // Plain text body keeps this a "simple" request (no preflight), which Apps Script needs.
+            body: JSON.stringify({ name: file.name, mimeType: file.type || "application/octet-stream", data: b64, uploader: uploaderName })
+          });
+        }).then(function (res) {
+          return res.json();
+        }).then(function (json) {
+          if (json && json.ok) setStatus(li, "Added ✓", "is-done");
+          else throw new Error((json && json.error) || "Upload failed");
+        }).catch(function (err) {
+          setStatus(li, "Didn't go through — " + (err && err.message ? err.message : "please try again"), "is-error");
+        });
+      }
+
+      function readAsBase64(file) {
+        return new Promise(function (resolve, reject) {
+          var r = new FileReader();
+          r.onload = function () { resolve(String(r.result).split(",")[1] || ""); };
+          r.onerror = function () { reject(new Error("Couldn't read the file")); };
+          r.readAsDataURL(file);
+        });
       }
     })();
   </script>

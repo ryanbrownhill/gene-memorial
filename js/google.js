@@ -1,6 +1,6 @@
 /* ------------------------------------------------------------
    Google Drive + Google Sheets access (API key only, read-only)
-   Exposes window.MemorialGoogle = { listPhotos, fetchStories }
+   Exposes window.MemorialGoogle = { listMedia, fetchStories }
    ------------------------------------------------------------ */
 (function () {
   "use strict";
@@ -39,7 +39,8 @@
         key: apiKey,
         pageSize: "1000",
         orderBy: "createdTime",
-        fields: "nextPageToken,files(id,name,mimeType,createdTime,imageMediaMetadata(width,height,rotation))",
+        fields: "nextPageToken,files(id,name,mimeType,createdTime,size," +
+          "imageMediaMetadata(width,height,rotation),videoMediaMetadata(width,height,durationMillis))",
         supportsAllDrives: "true",
         includeItemsFromAllDrives: "true"
       });
@@ -51,12 +52,19 @@
     return files;
   }
 
-  // Returns photo objects: { id, name, createdTime, width, height, src, fallbackSrc }
-  async function listPhotos(cfg) {
+  function thumbUrl(id, width) {
+    return "https://drive.google.com/thumbnail?id=" + id + "&sz=w" + width;
+  }
+
+  // Returns media items:
+  //  photo: { kind:"photo", id, name, createdTime, width, height, src, fallbackSrc }
+  //  video: { kind:"video", id, name, createdTime, width, height, durationMs, src, poster }
+  async function listMedia(cfg, videosEnabled) {
     var folderIds = [cfg.folderId];
     var seenFolders = {};
-    var photos = [];
+    var items = [];
     var depth = 0;
+    var width = cfg.imageWidth || 1920;
 
     while (folderIds.length && depth < 4) {
       var next = [];
@@ -73,14 +81,28 @@
             var w = meta.width, h = meta.height;
             // Drive reports EXIF rotation separately; swap if sideways.
             if (meta.rotation === 1 || meta.rotation === 3) { var t = w; w = h; h = t; }
-            photos.push({
+            items.push({
+              kind: "photo",
               id: f.id,
               name: f.name,
               createdTime: f.createdTime,
               width: w,
               height: h,
-              src: "https://drive.google.com/thumbnail?id=" + f.id + "&sz=w" + (cfg.imageWidth || 1920),
-              fallbackSrc: "https://lh3.googleusercontent.com/d/" + f.id + "=w" + (cfg.imageWidth || 1920)
+              src: thumbUrl(f.id, width),
+              fallbackSrc: "https://lh3.googleusercontent.com/d/" + f.id + "=w" + width
+            });
+          } else if (videosEnabled && /^video\//.test(f.mimeType)) {
+            var vm = f.videoMediaMetadata || {};
+            items.push({
+              kind: "video",
+              id: f.id,
+              name: f.name,
+              createdTime: f.createdTime,
+              width: vm.width,
+              height: vm.height,
+              durationMs: Number(vm.durationMillis) || 0,
+              src: DRIVE + "/" + f.id + "?alt=media&key=" + encodeURIComponent(cfg.apiKey),
+              poster: thumbUrl(f.id, width)
             });
           }
         });
@@ -88,8 +110,8 @@
       folderIds = next;
       depth++;
     }
-    photos.sort(function (a, b) { return (a.createdTime || "").localeCompare(b.createdTime || ""); });
-    return photos;
+    items.sort(function (a, b) { return (a.createdTime || "").localeCompare(b.createdTime || ""); });
+    return items;
   }
 
   // ---- Sheets -------------------------------------------------
@@ -173,5 +195,5 @@
     return (h >>> 0).toString(36);
   }
 
-  window.MemorialGoogle = { listPhotos: listPhotos, fetchStories: fetchStories };
+  window.MemorialGoogle = { listMedia: listMedia, fetchStories: fetchStories };
 })();
