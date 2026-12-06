@@ -18,7 +18,7 @@ window.MEMORIAL_CONFIG = {
     folderId: "1mSbZ1RaIWijHThKtkGAqsXauX8mKA_m-",
     // A browser API key with the Google Drive API (and Sheets API)
     // enabled, restricted to your site's domain. See README.
-    apiKey: "",
+    apiKey: "AIzaSyDXwEWKk-FFBBJRkug5qatcGv-0_N5Sd8s",
     // How often to look for newly added photos (seconds)
     refreshSeconds: 60,
     // Also look inside sub-folders people might create
