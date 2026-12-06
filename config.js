@@ -84,12 +84,17 @@ window.MEMORIAL_CONFIG = {
     shuffle: true,         // Random order each pass (new photos still jump the queue)
     kenBurns: true,        // Gentle slow zoom on photos, centred on faces when found
     showNewBadge: true,    // "Just added" tag on photos that arrive during the event
-    // How photos fill the screen:
+    // Show several photos at once: 2-3 portraits side by side, or a
+    // pair of landscapes (new arrivals still get the screen to themselves)
+    groupPhotos: true,
+    maxPerSlide: 3,
+    // How a single photo fills the screen:
+    //  "contain" always show the whole photo, with a blurred backdrop;
+    //            the slow zoom is centred on faces (default)
     //  "smart"   fill the screen, centred on faces, when that keeps most of
-    //            the photo; otherwise show the whole photo (default)
-    //  "contain" always show the whole photo, with a blurred backdrop
+    //            the photo; otherwise like "contain"
     //  "cover"   always fill the screen, centred on faces when found
-    framing: "smart",
+    framing: "contain",
     // For "smart": only fill the screen if at least this share of the
     // photo stays visible (0.6 = 60%)
     coverMinKeep: 0.6

@@ -182,9 +182,34 @@
       var id = S.mediaOrder[S.mediaPos++];
       if (!S.media[id] || S.broken[id]) return nextItem();
       S.photosSinceStory++;
-      return { type: "media", media: S.media[id] };
+      return { type: "media", media: S.media[id], companions: companionsFor(S.media[id]) };
     }
     return { type: "empty" };
+  }
+
+  // Pull a few more photos of the same orientation out of the upcoming queue
+  // so they can share the screen: 2-3 portraits side by side, or 2 landscapes.
+  function companionsFor(m) {
+    if (!CFG.slideshow.groupPhotos || m.kind !== "photo" || !m.width || !m.height) return [];
+    var portrait = m.height > m.width;
+    var want = (portrait ? CFG.slideshow.maxPerSlide : Math.min(2, CFG.slideshow.maxPerSlide)) - 1;
+    if (want <= 0) return [];
+    // Landscape pairs only some of the time, so single big photos still happen.
+    if (!portrait && Math.random() < 0.5) return [];
+    var out = [];
+    var i = S.mediaPos, looked = 0;
+    while (i < S.mediaOrder.length && looked < 8 && out.length < want) {
+      var c = S.media[S.mediaOrder[i]];
+      looked++;
+      if (c && !S.broken[c.id] && c.kind === "photo" && c.width && c.height && (c.height > c.width) === portrait) {
+        out.push(c);
+        S.mediaOrder.splice(i, 1);
+        S.photosSinceStory++;
+      } else {
+        i++;
+      }
+    }
+    return out;
   }
 
   async function advance() {
@@ -200,6 +225,12 @@
       if (item.type === "media") {
         var ok = await preload(item.media);
         if (!ok) { S.broken[item.media.id] = true; continue; }
+        var kept = [];
+        var extras = item.companions || [];
+        for (var k = 0; k < extras.length; k++) {
+          if (await preload(extras[k])) kept.push(extras[k]); else S.broken[extras[k].id] = true;
+        }
+        item.companions = kept;
       }
       S.history.push(item);
       if (S.history.length > 100) S.history.shift();
@@ -263,6 +294,8 @@
 
     if (item.type === "media" && item.media.kind === "video") {
       duration = renderVideo(incoming, item);
+    } else if (item.type === "media" && item.companions && item.companions.length) {
+      duration = renderGroup(incoming, item);
     } else if (item.type === "media") {
       duration = renderPhoto(incoming, item);
     } else if (item.type === "story") {
@@ -308,6 +341,39 @@
     framePhoto(slide, img, bg, m);
 
     if (item.isNew && CFG.slideshow.showNewBadge) slide.appendChild(badge("Just added"));
+    return duration;
+  }
+
+  function renderGroup(slide, item) {
+    var all = [item.media].concat(item.companions);
+    var duration = CFG.slideshow.photoSeconds + 2 * (all.length - 1);
+    slide.style.setProperty("--photo-duration", (duration + 2) + "s");
+    if (CFG.slideshow.kenBurns) slide.classList.add("ken-burns");
+
+    var bg = document.createElement("img");
+    bg.className = "photo-bg";
+    bg.alt = "";
+    bg.src = item.media.loadedSrc || item.media.src;
+    slide.appendChild(bg);
+
+    var group = document.createElement("div");
+    group.className = "group";
+    group.style.setProperty("--n", all.length);
+    var imgs = all.map(function (m) {
+      var img = document.createElement("img");
+      img.className = "photo in-group";
+      img.alt = m.name || "Photo";
+      img.src = m.loadedSrc || m.src;
+      var f = m.faces;
+      img.style.transformOrigin = pct(f ? f.cx : 0.5) + " " + pct(f ? f.cy : 0.5);
+      group.appendChild(img);
+      return img;
+    });
+    slide.appendChild(group);
+    var f0 = item.media.faces;
+    bg.style.objectPosition = pct(f0 ? f0.cx : 0.5) + " " + pct(f0 ? f0.cy : 0.5);
+
+    S.current = { item: item, slide: slide, imgs: imgs, bg: bg };
     return duration;
   }
 
@@ -458,6 +524,9 @@
       out.kind = m.kind; out.name = m.name; out.size = [m.naturalWidth || m.width, m.naturalHeight || m.height];
       out.faces = m.faces || null;
       if (c && c.img) { out.cover = c.img.classList.contains("is-cover"); out.objectPosition = c.img.style.objectPosition; out.transformOrigin = c.img.style.transformOrigin; }
+      if (item.companions && item.companions.length) {
+        out.group = item.companions.map(function (x) { return { name: x.name, size: [x.naturalWidth, x.naturalHeight], faces: x.faces || null }; });
+      }
     }
     el.textContent = JSON.stringify(out);
     el.hidden = false;
@@ -691,7 +760,7 @@
   function normalizeConfig(c) {
     var d = c.drive || {}, s = c.stories || {}, q = c.qr || {}, ss = c.slideshow || {}, v = c.videos || {};
     var name = c.name || "Gene";
-    var framing = ["smart", "contain", "cover"].indexOf(ss.framing) >= 0 ? ss.framing : "smart";
+    var framing = ["smart", "contain", "cover"].indexOf(ss.framing) >= 0 ? ss.framing : "contain";
     return {
       name: name,
       heading: c.heading || ("Remembering " + name),
@@ -730,7 +799,9 @@
         kenBurns: ss.kenBurns !== false,
         showNewBadge: ss.showNewBadge !== false,
         framing: framing,
-        coverMinKeep: clamp(Number(ss.coverMinKeep) || 0.6, 0.2, 1)
+        coverMinKeep: clamp(Number(ss.coverMinKeep) || 0.6, 0.2, 1),
+        groupPhotos: ss.groupPhotos !== false,
+        maxPerSlide: clamp(Math.round(Number(ss.maxPerSlide) || 3), 1, 4)
       }
     };
   }

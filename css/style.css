@@ -81,6 +81,33 @@ body.hide-overlays .corner { opacity: 0; pointer-events: none; }
   box-shadow: none;
 }
 
+/* Several photos on one slide */
+.group {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--group-gap);
+  width: 100%;
+  height: 100%;
+  padding: 3vmin;
+  --group-gap: 2.5vmin;
+}
+.photo.in-group {
+  max-height: 100%;
+  max-width: calc((100% - (var(--n) - 1) * var(--group-gap)) / var(--n));
+  width: auto;
+  height: auto;
+  flex: 0 1 auto;
+}
+.slide.ken-burns.is-visible .photo.in-group {
+  animation-name: kenburns-soft;
+}
+@keyframes kenburns-soft {
+  from { transform: scale(1); }
+  to   { transform: scale(1.025); }
+}
+
 /* Video */
 .video {
   position: relative;
@@ -359,27 +386,5 @@ button.share-button { width: 100%; border: 0; text-align: left; font: inherit; c
 
 @media (prefers-reduced-motion: reduce) {
   .slide { transition-duration: 600ms; }
-  /* Face-centred fill: sized to the viewport, positioned by app.js */
-.photo.is-cover {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  object-fit: cover;
-  box-shadow: none;
-}
-
-/* Video */
-.video {
-  position: relative;
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  background: transparent;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
-}
-
-.slide.ken-burns.is-visible .photo { animation: none; }
+  .slide.ken-burns.is-visible .photo { animation: none; }
 }
