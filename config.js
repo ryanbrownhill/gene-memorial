@@ -74,7 +74,7 @@ window.MEMORIAL_CONFIG = {
   videos: {
     enabled: true,      // Play videos from the folder (otherwise they're skipped)
     maxSeconds: 90,     // Longer videos are cut off after this
-    muted: false        // Browsers may require a click on the page before sound plays
+    muted: true         // Play videos silently (press M during the show to turn sound on)
   },
 
   // --- Slideshow timing and framing --------------------------

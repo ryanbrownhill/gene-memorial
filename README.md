@@ -131,8 +131,8 @@ python3 -m http.server 8000
 ## On the day
 
 - Open the page in Chrome on the laptop that feeds the projector.
-- Click once anywhere on the page, then press **F** for fullscreen. The click
-  is what lets the browser play video sound without asking.
+- Press **F** for fullscreen. (If you turn video sound on with **M**, click
+  the page once first; browsers require that before playing audio.)
 - Keep the laptop from sleeping.
 - Keys: **Space** pause · **→ / ←** next / previous · **S** jump to a story ·
   **M** mute / unmute videos · **H** hide the title and QR code ·
@@ -145,7 +145,7 @@ python3 -m http.server 8000
 
 - Any image file in the folder (JPEG, PNG, HEIC, GIF, WebP…), including inside
   sub-folders. Google makes the on-screen version, so phone photos in HEIC work.
-- Videos play with sound (press **M** to mute) and are cut off after
+- Videos play silently by default (press **M** to turn sound on) and are cut off after
   `videos.maxSeconds` (default 90). The browser must be able to play the file:
   Chrome on a Mac plays iPhone videos; on other machines a video it can't decode
   is skipped.
