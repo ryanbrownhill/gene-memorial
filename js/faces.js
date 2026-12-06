@@ -6,7 +6,7 @@
                    all values normalized 0..1 relative to the image
    If anything fails to load, the slideshow simply runs without it.
    ------------------------------------------------------------ */
-const api = { ready: null, detect: async () => null };
+const api = { ready: null, state: "loading", detect: async () => null };
 window.MemorialFaces = api;
 
 api.ready = (async () => {
@@ -43,8 +43,10 @@ api.ready = (async () => {
       });
       return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, count: faces.length };
     };
+    api.state = "ready";
     return true;
   } catch (e) {
+    api.state = "failed: " + (e && e.message ? e.message : e);
     console.warn("Face detection unavailable:", e && e.message ? e.message : e);
     return false;
   }

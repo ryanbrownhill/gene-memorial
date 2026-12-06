@@ -45,7 +45,12 @@ body.hide-overlays .corner { opacity: 0; pointer-events: none; }
   opacity: 0;
   transition: opacity var(--fade) ease-in-out;
   display: grid;
+  /* One definite track each way, so percentage max-width/height on the
+     photo resolve against the viewport and never against the photo itself. */
+  grid-template-columns: 100%;
+  grid-template-rows: 100%;
   place-items: center;
+  overflow: hidden;
 }
 .slide.is-visible { opacity: 1; }
 

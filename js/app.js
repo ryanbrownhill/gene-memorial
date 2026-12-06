@@ -518,7 +518,7 @@
   function debugInfo(item) {
     var el = document.getElementById("debug");
     if (!el) return;
-    var out = { type: item.type, at: new Date().toISOString() };
+    var out = { type: item.type, at: new Date().toISOString(), detector: window.MemorialFaces ? window.MemorialFaces.state : "not loaded", webgl: hasWebGL() };
     if (item.type === "media") {
       var m = item.media, c = S.current;
       out.kind = m.kind; out.name = m.name; out.size = [m.naturalWidth || m.width, m.naturalHeight || m.height];
@@ -747,6 +747,9 @@
   // ---- Helpers ------------------------------------------------
 
   function pct(n) { return (n * 100).toFixed(2) + "%"; }
+  function hasWebGL() {
+    try { var c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (_) { return false; }
+  }
   function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
 
   function shuffle(a) {
