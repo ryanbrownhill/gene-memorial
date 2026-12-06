@@ -15,7 +15,7 @@ window.MEMORIAL_CONFIG = {
   drive: {
     // The long ID from the folder URL:
     // https://drive.google.com/drive/folders/<THIS PART>
-    folderId: "",
+    folderId: "1mSbZ1RaIWijHThKtkGAqsXauX8mKA_m-",
     // A browser API key with the Google Drive API (and Sheets API)
     // enabled, restricted to your site's domain. See README.
     apiKey: "",
