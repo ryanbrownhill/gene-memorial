@@ -36,7 +36,7 @@ window.MEMORIAL_CONFIG = {
     // Sheet tab name holding the responses (Forms uses this by default)
     sheetName: "Form Responses 1",
     // Public link to the Google Form where people write their memory
-    formUrl: "",
+    formUrl: "https://docs.google.com/forms/d/e/1FAIpQLSft6bGQeIxAj0bsmowWCI-9GH4cXjnVK_LgNlWEEimwc_GJVw/viewform",
     // Safety net: anything longer than this is trimmed on screen.
     // Set the same limit in the Form's response validation.
     maxChars: 500,
