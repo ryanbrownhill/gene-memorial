@@ -32,7 +32,7 @@ window.MEMORIAL_CONFIG = {
     // Leave sheetId "" to turn stories off.
     // The long ID from the Sheet URL:
     // https://docs.google.com/spreadsheets/d/<THIS PART>/edit
-    sheetId: "",
+    sheetId: "1YLtEJlo-2u637XR_YOhNyMQV_OQ4pnnIGPSJCrni3yY",
     // Sheet tab name holding the responses (Forms uses this by default)
     sheetName: "Form Responses 1",
     // Public link to the Google Form where people write their memory
