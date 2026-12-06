@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Remembering Gene</title>
+  <link rel="preconnect" href="https://drive.google.com">
+  <link rel="preconnect" href="https://lh3.googleusercontent.com">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main id="stage" class="stage" aria-live="polite">
+    <!-- Two slide layers crossfade; app.js fills them -->
+    <section class="slide" id="slide-a"></section>
+    <section class="slide" id="slide-b"></section>
+  </main>
+
+  <header class="corner corner-title" id="title">
+    <h1 id="heading"></h1>
+    <p id="subtitle" hidden></p>
+  </header>
+
+  <aside class="corner corner-qr" id="qr-panel" aria-label="Ways to contribute"></aside>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <div class="help" id="help" hidden>
+    <h2>Keyboard</h2>
+    <dl>
+      <dt>Space</dt><dd>Pause / resume</dd>
+      <dt>→ / ←</dt><dd>Next / previous</dd>
+      <dt>S</dt><dd>Jump to next story</dd>
+      <dt>F</dt><dd>Fullscreen</dd>
+      <dt>H</dt><dd>Hide / show title and QR codes</dd>
+      <dt>R</dt><dd>Refresh from Google now</dd>
+      <dt>?</dt><dd>This help</dd>
+    </dl>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="js/demo.js"></script>
+  <script src="js/google.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Share a memory</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="share-page">
+  <main class="share">
+    <h1 id="share-heading"></h1>
+    <p class="share-intro">Thank you for being here. Add a photo to the shared album,
+      or write down a memory, and it will appear on the screen.</p>
+    <a class="share-button" id="share-photos" href="#" hidden>
+      <span class="share-button-title">Add your photos</span>
+      <span class="share-button-sub">Opens the shared Google Drive folder</span>
+    </a>
+    <a class="share-button" id="share-story" href="#" hidden>
+      <span class="share-button-title">Share a memory</span>
+      <span class="share-button-sub" id="share-story-sub">A few sentences is perfect</span>
+    </a>
+    <p class="share-note" id="share-note" hidden>
+      Adding photos needs a Google account. If you don't have one, hand your
+      phone to a friend who does, or send the photos to the family after.
+    </p>
+  </main>
+  <script src="config.js"></script>
+  <script>
+    (function () {
+      var c = window.MEMORIAL_CONFIG || {};
+      document.title = "Share a memory of " + (c.name || "");
+      document.getElementById("share-heading").textContent = c.heading || ("Remembering " + c.name);
+      if (c.drive && c.drive.folderId) {
+        var p = document.getElementById("share-photos");
+        p.href = "https://drive.google.com/drive/folders/" + c.drive.folderId;
+        p.hidden = false;
+        document.getElementById("share-note").hidden = false;
+      }
+      if (c.stories && c.stories.formUrl) {
+        var s = document.getElementById("share-story");
+        s.href = c.stories.formUrl;
+        s.hidden = false;
+        if (c.stories.maxChars) {
+          document.getElementById("share-story-sub").textContent =
+            "Up to " + c.stories.maxChars + " characters";
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
