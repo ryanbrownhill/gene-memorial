@@ -51,8 +51,11 @@ window.MEMORIAL_CONFIG = {
     // Safety net: anything longer than this is trimmed on screen.
     // Set the same limit in the Form's response validation.
     maxChars: 500,
-    // Show a story after this many photo slides
+    // Show a story after this many photo slides...
     photosPerStory: 7,
+    // ...but never repeat the same story within this many minutes, so a
+    // handful of early memories don't loop all evening
+    repeatMinutes: 5,
     // If your sheet has a column whose header contains "approve",
     // only rows marked yes / TRUE / x are shown. Auto-detected.
     // Set to false to ignore that column.

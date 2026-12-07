@@ -24,7 +24,8 @@
     mediaOrder: [],      // ids for the current pass
     mediaPos: 0,
     stories: [],
-    storyPos: 0,
+    storyShown: {},      // story id -> when it was last shown
+    forceStory: false,
     newMedia: [],        // ids that arrived during the event
     newStories: [],
     photosSinceStory: 0,
@@ -147,7 +148,6 @@
       if (!known[s.id] && S.loadedOnce) S.newStories.push(s);
     });
     S.stories = list;
-    if (S.storyPos >= S.stories.length) S.storyPos = 0;
   }
 
   // ============================================================
@@ -167,13 +167,17 @@
       if (S.media[nid] && !S.broken[nid]) return { type: "media", media: S.media[nid], isNew: true };
     }
     if (S.newStories.length) {
-      return { type: "story", story: S.newStories.shift(), isNew: true };
+      var fresh = S.newStories.shift();
+      S.storyShown[fresh.id] = Date.now();
+      return { type: "story", story: fresh, isNew: true };
     }
     if (haveStories && (S.photosSinceStory >= CFG.stories.photosPerStory || !ids.length)) {
-      S.photosSinceStory = 0;
-      var story = S.stories[S.storyPos % S.stories.length];
-      S.storyPos = (S.storyPos + 1) % S.stories.length;
-      return { type: "story", story: story };
+      var story = pickStory(!ids.length || S.forceStory);
+      S.forceStory = false;
+      if (story) {
+        S.photosSinceStory = 0;
+        return { type: "story", story: story };
+      }
     }
     if (ids.length) {
       if (S.mediaPos >= S.mediaOrder.length) {
@@ -186,6 +190,23 @@
       return { type: "media", media: S.media[id], companions: companionsFor(S.media[id]) };
     }
     return { type: "empty" };
+  }
+
+  // The memory shown longest ago, as long as it hasn't been up within
+  // stories.repeatMinutes. With only a few memories this spaces them out
+  // instead of looping them; with many it never gets in the way.
+  function pickStory(force) {
+    var now = Date.now();
+    var gap = CFG.stories.repeatMinutes * 60000;
+    var best = null, bestTime = Infinity;
+    S.stories.forEach(function (st) {
+      var t = S.storyShown[st.id] || 0;
+      if (t < bestTime) { best = st; bestTime = t; }
+    });
+    if (!best) return null;
+    if (!force && bestTime && now - bestTime < gap) return null;
+    S.storyShown[best.id] = now;
+    return best;
   }
 
   // Pull a few more photos of the same orientation out of the upcoming queue
@@ -255,6 +276,7 @@
   function skipToStory() {
     if (!S.stories.length) return toast("No stories yet", true);
     S.photosSinceStory = CFG.stories.photosPerStory;
+    S.forceStory = true;
     S.historyPos = S.history.length - 1;
     advance();
   }
@@ -877,6 +899,7 @@
         formUrl: (s.formUrl || "").trim(),
         maxChars: Number(s.maxChars) || 500,
         photosPerStory: Math.max(1, Number(s.photosPerStory) || 3),
+        repeatMinutes: Math.max(0, Number(s.repeatMinutes) || 0) || 5,
         useApprovalColumn: s.useApprovalColumn !== false
       },
       qr: {
