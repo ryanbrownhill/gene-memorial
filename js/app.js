@@ -53,6 +53,7 @@
   }
   renderQrPanel();
   bindKeys();
+  bindPointer();
   bindCursorHiding();
   window.addEventListener("resize", reframeCurrent);
 
@@ -191,17 +192,20 @@
   // so they can share the screen: 2-3 portraits side by side, or 2 landscapes.
   function companionsFor(m) {
     if (!CFG.slideshow.groupPhotos || m.kind !== "photo" || !m.width || !m.height) return [];
+    if (window.innerWidth < window.innerHeight) return []; // phones in portrait: one at a time
     var portrait = m.height > m.width;
-    var want = (portrait ? CFG.slideshow.maxPerSlide : Math.min(2, CFG.slideshow.maxPerSlide)) - 1;
-    if (want <= 0) return [];
-    // Landscape pairs only some of the time, so single big photos still happen.
+    // A wide landscape photo often deserves the screen to itself.
     if (!portrait && Math.random() < 0.5) return [];
+    var want = CFG.slideshow.maxPerSlide - 1;
+    if (want <= 0) return [];
+    // Vary the group size so the show doesn't feel mechanical.
+    want = 1 + Math.floor(Math.random() * want);
     var out = [];
     var i = S.mediaPos, looked = 0;
-    while (i < S.mediaOrder.length && looked < 8 && out.length < want) {
+    while (i < S.mediaOrder.length && looked < 10 && out.length < want) {
       var c = S.media[S.mediaOrder[i]];
       looked++;
-      if (c && !S.broken[c.id] && c.kind === "photo" && c.width && c.height && (c.height > c.width) === portrait) {
+      if (c && !S.broken[c.id] && c.kind === "photo" && c.width && c.height) {
         out.push(c);
         S.mediaOrder.splice(i, 1);
         S.photosSinceStory++;
@@ -358,7 +362,6 @@
 
     var group = document.createElement("div");
     group.className = "group";
-    group.style.setProperty("--n", all.length);
     var imgs = all.map(function (m) {
       var img = document.createElement("img");
       img.className = "photo in-group";
@@ -366,15 +369,65 @@
       img.src = m.loadedSrc || m.src;
       var f = m.faces;
       img.style.transformOrigin = pct(f ? f.cx : 0.5) + " " + pct(f ? f.cy : 0.5);
-      group.appendChild(img);
       return img;
     });
     slide.appendChild(group);
     var f0 = item.media.faces;
     bg.style.objectPosition = pct(f0 ? f0.cx : 0.5) + " " + pct(f0 ? f0.cy : 0.5);
 
-    S.current = { item: item, slide: slide, imgs: imgs, bg: bg };
+    S.current = { item: item, slide: slide, imgs: imgs, bg: bg, group: group, all: all };
+    layoutGroup(S.current);
     return duration;
+  }
+
+  // ---- Justified layout for several photos --------------------
+  // Photos in a row share a height; row widths add up to the screen width.
+  // One or two rows are tried and the arrangement with the largest smallest
+  // photo wins, so nothing ends up tiny.
+
+  function layoutGroup(c) {
+    var pad = 0.03 * Math.min(window.innerWidth, window.innerHeight);
+    var gap = 0.025 * Math.min(window.innerWidth, window.innerHeight);
+    var W = c.slide.clientWidth - 2 * pad, H = c.slide.clientHeight - 2 * pad;
+    var aspects = c.all.map(function (m) {
+      var w = m.naturalWidth || m.width, h = m.naturalHeight || m.height;
+      return (w && h) ? w / h : 1.5;
+    });
+    var best = null;
+    var n = aspects.length;
+    var splits = [[n]];
+    for (var k = 1; k < n; k++) splits.push([k, n - k]);
+    splits.forEach(function (rowsSpec) {
+      var rows = [], idx = 0;
+      rowsSpec.forEach(function (count) { rows.push(aspects.slice(idx, idx + count)); idx += count; });
+      var heights = rows.map(function (row) {
+        var sum = row.reduce(function (a, b) { return a + b; }, 0);
+        return (W - gap * (row.length - 1)) / sum;
+      });
+      var total = heights.reduce(function (a, b) { return a + b; }, 0) + gap * (rows.length - 1);
+      var scale = Math.min(1, H / total);
+      heights = heights.map(function (h) { return h * scale; });
+      var smallest = Infinity;
+      rows.forEach(function (row, r) { row.forEach(function (a) { smallest = Math.min(smallest, a * heights[r] * heights[r]); }); });
+      if (!best || smallest > best.smallest) best = { rows: rowsSpec, heights: heights, smallest: smallest };
+    });
+
+    c.group.innerHTML = "";
+    c.group.style.gap = gap + "px";
+    c.group.style.padding = pad + "px";
+    var i = 0;
+    best.rows.forEach(function (count, r) {
+      var row = document.createElement("div");
+      row.className = "row";
+      row.style.gap = gap + "px";
+      for (var j = 0; j < count; j++, i++) {
+        var img = c.imgs[i];
+        img.style.height = best.heights[r] + "px";
+        img.style.width = (aspects[i] * best.heights[r]) + "px";
+        row.appendChild(img);
+      }
+      c.group.appendChild(row);
+    });
   }
 
   function renderVideo(slide, item) {
@@ -429,7 +482,7 @@
 
   function renderStory(slide, item) {
     var words = item.story.text.split(/\s+/).filter(Boolean).length;
-    var duration = Math.min(45, Math.max(CFG.slideshow.storySeconds, 3 + words / 2.5));
+    var duration = Math.min(30, Math.max(CFG.slideshow.storySeconds, 2 + words / 3.5));
 
     slide.classList.add("story-slide");
     var wrap = document.createElement("figure");
@@ -534,7 +587,9 @@
 
   function reframeCurrent() {
     var c = S.current;
-    if (c && c.img) framePhoto(c.slide, c.img, c.bg, c.item.media);
+    if (!c) return;
+    if (c.img) framePhoto(c.slide, c.img, c.bg, c.item.media);
+    if (c.group) layoutGroup(c);
   }
 
   function showMessage(title, body) {
@@ -642,6 +697,11 @@
     panel.innerHTML = "";
     var mainUrl = CFG.qr.url || new URL("share.html", location.href).href;
     panel.appendChild(qrCard(mainUrl, CFG.qr.label));
+    var cta = document.createElement("a");
+    cta.className = "corner-cta";
+    cta.href = mainUrl;
+    cta.textContent = "Add photos or share a memory";
+    panel.appendChild(cta);
     if (CFG.qr.showStoryQr && CFG.stories.formUrl && CFG.stories.formUrl !== mainUrl) {
       panel.appendChild(qrCard(CFG.stories.formUrl, CFG.qr.storyLabel));
     }
@@ -704,12 +764,47 @@
 
   // ---- Keys + cursor ------------------------------------------
 
+  function bindPointer() {
+    var stage = document.getElementById("stage");
+    var startX = null, startY = null, startT = 0;
+    stage.addEventListener("touchstart", function (e) {
+      var t = e.changedTouches[0];
+      startX = t.clientX; startY = t.clientY; startT = Date.now();
+    }, { passive: true });
+    stage.addEventListener("touchend", function (e) {
+      if (startX === null) return;
+      var t = e.changedTouches[0];
+      var dx = t.clientX - startX, dy = t.clientY - startY;
+      startX = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        if (dx < 0) next(); else previous();
+      } else if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && Date.now() - startT < 500) {
+        tap(t.clientX);
+      }
+      lastTouch = Date.now();
+    }, { passive: true });
+    var lastTouch = 0;
+    stage.addEventListener("click", function (e) {
+      if (Date.now() - lastTouch < 800) return; // already handled as a tap
+      tap(e.clientX);
+    });
+    function tap(x) {
+      if (helpEl && !helpEl.hidden) { helpEl.hidden = true; return; }
+      if (x < window.innerWidth * 0.2) previous(); else next();
+    }
+  }
+
+  function next() {
+    S.historyPos = Math.min(S.historyPos, S.history.length - 1);
+    advance();
+  }
+
   function bindKeys() {
     document.addEventListener("keydown", function (e) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       switch (e.key) {
         case " ": e.preventDefault(); togglePause(); break;
-        case "ArrowRight": S.historyPos = Math.min(S.historyPos, S.history.length - 1); advance(); break;
+        case "ArrowRight": next(); break;
         case "ArrowLeft": previous(); break;
         case "s": case "S": skipToStory(); break;
         case "f": case "F": toggleFullscreen(); break;
@@ -804,7 +899,7 @@
         framing: framing,
         coverMinKeep: clamp(Number(ss.coverMinKeep) || 0.6, 0.2, 1),
         groupPhotos: ss.groupPhotos !== false,
-        maxPerSlide: clamp(Math.round(Number(ss.maxPerSlide) || 3), 1, 4)
+        maxPerSlide: clamp(Math.round(Number(ss.maxPerSlide) || 4), 1, 4)
       }
     };
   }

@@ -7,6 +7,8 @@ A single web page you put on a projector or TV during a memorial. It:
 - keeps **faces centred and in frame**: photos are scanned for faces in the
   browser, the slow zoom drifts toward them, and when a photo fills the screen
   the crop is placed around them,
+- shows **up to four photos at a time**, laid out in justified rows so they
+  fill the screen, with single photos shown whole,
 - shows **one QR code** in the corner that opens a phone-friendly page with two
   choices: *Add photos or a video* and *Share a memory*,
 - lets guests upload photos **without a Google account**, through a tiny relay
@@ -134,6 +136,9 @@ python3 -m http.server 8000
 - Press **F** for fullscreen. (If you turn video sound on with **M**, click
   the page once first; browsers require that before playing audio.)
 - Keep the laptop from sleeping.
+- Tap, click or swipe to move: anywhere goes forward, the left edge or a
+  swipe right goes back. Works on phones too (one photo at a time there,
+  with a button to the share page instead of the QR code).
 - Keys: **Space** pause · **→ / ←** next / previous · **S** jump to a story ·
   **M** mute / unmute videos · **H** hide the title and QR code ·
   **R** refresh now · **?** help.

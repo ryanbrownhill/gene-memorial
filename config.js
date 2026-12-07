@@ -80,14 +80,14 @@ window.MEMORIAL_CONFIG = {
   // --- Slideshow timing and framing --------------------------
   slideshow: {
     photoSeconds: 6,       // How long each photo stays up (groups get a little longer)
-    storySeconds: 12,      // Minimum time for a story (longer ones get more)
+    storySeconds: 8,       // Minimum time for a story (longer ones get more)
     shuffle: true,         // Random order each pass (new photos still jump the queue)
     kenBurns: true,        // Gentle slow zoom on photos, centred on faces when found
     showNewBadge: true,    // "Just added" tag on photos that arrive during the event
-    // Show several photos at once: 2-3 portraits side by side, or a
-    // pair of landscapes (new arrivals still get the screen to themselves)
+    // Show several photos at once, laid out to fill the screen
+    // (new arrivals still get the screen to themselves)
     groupPhotos: true,
-    maxPerSlide: 3,
+    maxPerSlide: 4,
     // How a single photo fills the screen:
     //  "contain" always show the whole photo, with a blurred backdrop;
     //            the slow zoom is centred on faces (default)
